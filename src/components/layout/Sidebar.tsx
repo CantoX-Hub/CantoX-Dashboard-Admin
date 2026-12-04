@@ -11,7 +11,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { navSections } from "../../data/data";
+import { navSections } from "../../data/nav";
 import logoImg from "../../assets/canto.svg";
 import type { NavItem } from "../../types/common.types";
 import { tokens } from "../../theme/theme";
@@ -78,7 +78,7 @@ export default function Sidebar({
         <Box
           component="img"
           src={logoImg}
-          alt="Kablux Logo"
+          alt="CantoX"
           sx={{
             height: 32,
             width: effectiveCollapsed ? 0 : "auto",
@@ -109,7 +109,7 @@ export default function Sidebar({
                   fontSize: 12,
                   fontWeight: 700,
                   letterSpacing: "0.10em",
-                  color: "var(--text-muted)",
+                  color: "rgba(255,255,255,0.45)",
                   px: 1.5,
                   pt: 1.5,
                   pb: 0.5,
@@ -142,6 +142,9 @@ export default function Sidebar({
                       px: effectiveCollapsed ? 0 : 1.5,
                       mb: 0.5,
                       borderRadius: 2,
+                      color: "rgba(255,255,255,0.72)",
+                      "&:hover": { bgcolor: "rgba(255,255,255,0.06)", color: "#fff" },
+                      "&.Mui-selected, &.Mui-selected:hover": { bgcolor: tokens.brand.accent, color: "#fff" },
                       justifyContent: effectiveCollapsed
                         ? "center"
                         : "flex-start",
@@ -152,7 +155,7 @@ export default function Sidebar({
                       sx={{
                         minWidth: "auto",
                         mr: effectiveCollapsed ? 0 : 1.5,
-                        color: isActive ? "#0d0d0d" : "inherit",
+                        color: "inherit",
                         transition: "margin 0.3s ease",
                       }}
                     >

@@ -1,90 +1,87 @@
-import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
+import { useNavigate } from "react-router-dom";
+import { Alert, Box, Button, Card, Skeleton, Stack, Typography } from "@mui/material";
 import { Plus } from "lucide-react";
-import StatCard from "../components/dashboard/StatCard";
-import { planner, stats } from "../data/mock";
+import { StatusChip } from "@/components/common/fields";
+import { imageBackground } from "@/lib/assets";
+import { timeAgo } from "@/lib/format";
+import { errorMessage, useGetTemplatesQuery } from "@/redux/templatesApi";
 
+function StatTile({ label, value, caption, loading }: { label: string; value: number; caption: string; loading: boolean }) {
+  return (
+    <Card sx={{ p: 2.5 }}>
+      <Typography sx={{ fontSize: 13.5, color: "text.secondary", fontWeight: 500 }}>{label}</Typography>
+      {loading ? (
+        <Skeleton width={60} height={44} />
+      ) : (
+        <Typography sx={{ fontSize: 34, fontWeight: 700, lineHeight: 1.2, mt: 0.5 }}>{value}</Typography>
+      )}
+      <Typography sx={{ fontSize: 12.5, color: "text.secondary", mt: 0.5 }}>{caption}</Typography>
+    </Card>
+  );
+}
 
 export default function Overview() {
+  const navigate = useNavigate();
+  const { data = [], isLoading, isError, error, refetch } = useGetTemplatesQuery();
+
+  const active = data.filter((t) => t.active);
+  const premium = active.filter((t) => t.isPremium).length;
+  const recent = data.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
+
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      {/* Header */}
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: { xs: "flex-start", md: "center" },
-          justifyContent: "space-between",
-          gap: 2,
-          flexDirection: { xs: "column", md: "row" },
-        }}
-      >
+    <Stack spacing={3}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { md: "center" } }}>
         <Box>
           <Typography variant="h3" sx={{ fontSize: { xs: 26, sm: 30 } }}>
-            Hi {planner.name.split(" ")[0]}, welcome back
+            Welcome back
           </Typography>
-          <Typography sx={{ color: "text.secondary", mt: 0.5 }}>
-            Organize and bring every celebration to life.
-          </Typography>
+          <Typography sx={{ color: "text.secondary", mt: 0.5 }}>Manage the wedding templates couples build their celebrations on.</Typography>
         </Box>
-        <Button variant="contained" startIcon={<Plus size={18} />}>
-          New wedding
+        <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => navigate("/templates/new")} sx={{ alignSelf: { xs: "flex-start", md: "auto" } }}>
+          New template
         </Button>
+      </Stack>
+
+      {isError && (
+        <Alert severity="error" action={<Button onClick={() => refetch()}>Retry</Button>}>
+          {errorMessage(error, "Could not load templates.")}
+        </Alert>
+      )}
+
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" } }}>
+        <StatTile loading={isLoading} label="Total templates" value={data.length} caption="Active and inactive" />
+        <StatTile loading={isLoading} label="Active" value={active.length} caption="In the couples' library" />
+        <StatTile loading={isLoading} label="Inactive" value={data.length - active.length} caption="Hidden from couples" />
+        <StatTile loading={isLoading} label="Premium" value={premium} caption={`${active.length - premium} active free templates`} />
       </Box>
 
-      {/* Filters */}
-      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-        <TextField
-          select
-          size="small"
-          defaultValue="all"
-          label="Category"
-          sx={{ minWidth: 170, bgcolor: "#fff", borderRadius: 2 }}
-        >
-          <MenuItem value="all">All categories</MenuItem>
-          <MenuItem value="traditional">Traditional</MenuItem>
-          <MenuItem value="modern">Modern</MenuItem>
-          <MenuItem value="luxury">Luxury</MenuItem>
-        </TextField>
-        <TextField
-          select
-          size="small"
-          defaultValue="all"
-          label="Status"
-          sx={{ minWidth: 170, bgcolor: "#fff", borderRadius: 2 }}
-        >
-          <MenuItem value="all">All statuses</MenuItem>
-          <MenuItem value="ongoing">Ongoing</MenuItem>
-          <MenuItem value="upcoming">Upcoming</MenuItem>
-          <MenuItem value="planning">Planning</MenuItem>
-        </TextField>
-      </Box>
-
-      {/* Stat cards */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" },
-          gap: 2,
-        }}
-      >
-        {stats.map((metric, i) => (
-          <StatCard key={metric.key} metric={metric} index={i} />
-        ))}
-      </Box>
-
-
-      {/* subtle footer spacing marker */}
-     <Box
-        sx={{
-          height: 4,
-          borderTop: "1px dashed",
-          borderColor: "divider",
-          opacity: 0,
-        }}
-      />
-    </Box>
+      <Card sx={{ p: 2.5 }}>
+        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+          <Typography sx={{ fontWeight: 600 }}>Recently updated</Typography>
+          <Button size="small" onClick={() => navigate("/templates")}>View all</Button>
+        </Stack>
+        {isLoading
+          ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={56} />)
+          : recent.map((t) => (
+              <Box
+                key={t.id}
+                component="button"
+                type="button"
+                onClick={() => navigate(`/templates/${t.id}/edit`)}
+                sx={{ width: "100%", display: "flex", alignItems: "center", gap: 1.5, py: 1.25, px: 1, border: 0, borderRadius: 2, bgcolor: "transparent", cursor: "pointer", font: "inherit", color: "inherit", textAlign: "left", "&:hover": { bgcolor: "#F5F6F8" } }}
+              >
+                <Box sx={{ width: 64, height: 40, borderRadius: 1.5, flexShrink: 0, background: imageBackground(t.desktopBanner, "linear-gradient(150deg, #1B274B, #C98D2A)") }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>{t.name}</Typography>
+                  <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
+                    {t.isPremium ? "Premium" : "Free"} · updated {timeAgo(t.updatedAt)}
+                  </Typography>
+                </Box>
+                <StatusChip active={t.active} />
+              </Box>
+            ))}
+        {!isLoading && recent.length === 0 && <Typography sx={{ color: "text.secondary", fontSize: 14, py: 2 }}>No templates yet.</Typography>}
+      </Card>
+    </Stack>
   );
 }

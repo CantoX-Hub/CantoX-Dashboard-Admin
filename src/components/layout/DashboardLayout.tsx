@@ -1,19 +1,15 @@
-import  { useState } from "react";
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Box } from "@mui/material";
 import Sidebar, { SIDEBAR_WIDTH, COLLAPSED_WIDTH } from "./Sidebar";
 import Header from "./Header";
-
-const PATH_TO_ID: Record<string, string> = {
-  "/": "dashboard",
-  "/settings": "setting",
-};
+import { routeInfo } from "@/data/nav";
 
 export default function DashboardLayout() {
   const location = useLocation();
   
   // Derive the active nav item directly from the URL. No effects needed.
-  const activeNav = PATH_TO_ID[location.pathname] || "dashboard";
+  const activeNav = routeInfo(location.pathname).id;
   
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -59,10 +55,7 @@ export default function DashboardLayout() {
           onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
         />
         
-        <Box
-          sx={{ flex: 1, p: { xs: 2, md: 5 }, overflow: "auto" }}
-          component="main"
-        >
+        <Box sx={{ flex: 1, p: { xs: 2, md: 5 }, overflow: "auto" }}>
           <Outlet />
         </Box>
       </Box>

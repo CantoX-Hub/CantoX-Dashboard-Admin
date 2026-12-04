@@ -1,77 +1,73 @@
-// import {
-//   createAsyncThunk,
-//   createSlice,
-//   type PayloadAction,
-// } from "@reduxjs/toolkit";
-// import { getStoredAccessToken, getStoredRefreshToken } from "../../api/axios";
-// import { AuthState, LoginResponse, AdminUser } from "../../types/auth";
-// import { loginAdmin, logoutAdmin } from "../../api/xhrHelper";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { authService } from "@/api/auth";
+import { getErrorMessage } from "@/api/client";
+import type { AuthStatus } from "@/types";
 
-// const initialState: AuthState = {
-//   user: null,
-//   accessToken: getStoredAccessToken(),
-//   refreshToken: getStoredRefreshToken(),
-//   status: "idle",
-//   error: null,
-//   isAuthenticated: Boolean(getStoredAccessToken()),
-// };
+interface AuthState {
+  /** "checking": confirming the session cookies with the backend */
+  status: AuthStatus;
+  error: string | null;
+}
 
-// const authSlice = createSlice({
-//   name: "auth",
-//   initialState,
-//   reducers: {
-//     setUser(state, action: PayloadAction<AdminUser>) {
-//       state.user = action.payload;
-//     },
-//     clearAuthError(state) {
-//       state.error = null;
-//     },
-//   },
-//   extraReducers: (builder) => {
-//     builder
-//       // ── Login ──
-//       .addCase(loginAdmin.pending, (state) => {
-//         state.status = "loading";
-//         state.error = null;
-//       })
-//       .addCase(
-//         loginAdmin.fulfilled,
-//         (state, action: PayloadAction<LoginResponse>) => {
-//           state.status = "succeeded";
-//           state.accessToken = action.payload.data.access;
-//           state.refreshToken = action.payload.data.refresh;
-//           state.user = action.payload.data.user;
-//           state.isAuthenticated = true;
-//           state.error = null;
-//         },
-//       )
-//       .addCase(loginAdmin.rejected, (state, action) => {
-//         state.status = "failed";
-//         state.error = action.payload ?? "Login failed. Please try again.";
-//         state.isAuthenticated = false;
-//       })
-//       // ── Logout ──
-//       .addCase(logoutAdmin.pending, (state) => {
-//         state.status = "loading";
-//       })
-//       .addCase(logoutAdmin.fulfilled, (state) => {
-//         state.status = "idle";
-//         state.user = null;
-//         state.accessToken = null;
-//         state.refreshToken = null;
-//         state.isAuthenticated = false;
-//         state.error = null;
-//       })
-//       .addCase(logoutAdmin.rejected, (state) => {
-//         state.status = "idle";
-//         state.user = null;
-//         state.accessToken = null;
-//         state.refreshToken = null;
-//         state.isAuthenticated = false;
-//       });
-//   },
-// });
+const initialState: AuthState = {
+  status: "checking",
+  error: null,
+};
 
-// export const { setUser, clearAuthError } = authSlice.actions;
-// export default authSlice.reducer;
+/** Runs on page load and after the Google redirect */
+export const checkSession = createAsyncThunk<boolean, void, { rejectValue: string }>(
+  "auth/checkSession",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await authService.checkSession();
+    } catch (e) {
+      return rejectWithValue(getErrorMessage(e, "We couldn't confirm your session. Please try again."));
+    }
+  },
+);
 
+export const logoutAdmin = createAsyncThunk("auth/logout", async () => {
+  try {
+    await authService.logout();
+  } catch {
+    /* sign out locally even if the server call fails */
+  }
+});
+
+const authSlice = createSlice({
+  name: "auth",
+  initialState,
+  reducers: {
+    sessionExpired(state) {
+      state.status = "unauthenticated";
+      state.error = "Your session has ended. Sign in again.";
+    },
+    setAuthError(state, { payload }: { payload: string | null }) {
+      state.error = payload;
+    },
+    clearAuthError(state) {
+      state.error = null;
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(checkSession.pending, (state) => {
+        state.status = "checking";
+      })
+      .addCase(checkSession.fulfilled, (state, { payload }) => {
+        state.status = payload ? "authenticated" : "unauthenticated";
+        if (payload) state.error = null;
+      })
+      .addCase(checkSession.rejected, (state, { payload }) => {
+        state.status = "unauthenticated";
+        state.error = payload ?? null;
+      })
+      .addCase(logoutAdmin.fulfilled, (state) => {
+        state.status = "unauthenticated";
+        state.error = null;
+      });
+  },
+});
+
+export const { sessionExpired, setAuthError, clearAuthError } = authSlice.actions;
+export default authSlice.reducer;
