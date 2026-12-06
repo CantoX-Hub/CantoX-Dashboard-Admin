@@ -3,18 +3,18 @@
 :root {
   color-scheme: light;
 
-  /* Primitive Brand Variables */
-  --navy-primary: #0d1426;
-  --navy-secondary: #121c38;
-  --amber-primary: #c98d2a;
-  --amber-secondary: #b87a13;
+  /* Brand: the same values as the CantoX website dashboard */
+  --navy-primary: #060d18;
+  --navy-secondary: #11151d;
+  --amber-primary: #c99532;
+  --amber-secondary: #a87a22;
 
   /* Semantic Variables */
-  --bg-page: #f5f6f8;
+  --bg-page: #eaf0f5;
   --bg-surface: #ffffff;
-  --text-primary: #0a0b0e;
-  --text-secondary: #535463;
-  --border-default: #ecedf1;
+  --text-primary: #0f0f0f;
+  --text-secondary: #6b7280;
+  --border-default: #e8e8ec;
 
   /* Names the layout components use */
   --bg-primary: var(--bg-page);
@@ -22,7 +22,7 @@
   --bg-card: var(--bg-surface);
   --border: var(--border-default);
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --text-muted: #686a7a;
+  --text-muted: #6b7280;
   --accent-gold: var(--amber-primary);
 }
 
@@ -34,11 +34,21 @@ body,
 
 body {
   margin: 0;
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-page);
   color: var(--text-primary);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Cal Sans", "DM Sans", system-ui, sans-serif;
+  font-weight: 400;
 }
 
 /* Slim, brand-tinted scrollbars */

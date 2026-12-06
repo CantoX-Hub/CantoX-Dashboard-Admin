@@ -15,7 +15,6 @@ export default defineConfig(({ mode }) => {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     server: {
-      // The backend redirects to {ADMIN_FRONTEND_URL}/auth/callback after Google sign-in (set ADMIN_FRONTEND_URL to http://localhost:5174 in dev)
       port: 5174,
       strictPort: true,
       proxy: {

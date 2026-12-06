@@ -48,8 +48,13 @@ export const templatesApi = createApi({
       invalidatesTags: (_r, _e, { id }) => [{ type: "Template", id }, { type: "Template", id: "LIST" }],
     }),
 
-    deactivateTemplate: build.mutation<Template, { id: string; reason: string }>({
-      queryFn: ({ id, reason }) => run(() => templateService.deactivate(id, reason)),
+    activateTemplate: build.mutation<Template, { id: string; reason: string }>({
+      queryFn: ({ id, reason }) => run(() => templateService.activate(id, reason)),
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Template", id }, { type: "Template", id: "LIST" }],
+    }),
+
+    retireTemplate: build.mutation<Template, { id: string; reason: string }>({
+      queryFn: ({ id, reason }) => run(() => templateService.retire(id, reason)),
       invalidatesTags: (_r, _e, { id }) => [{ type: "Template", id }, { type: "Template", id: "LIST" }],
     }),
   }),
@@ -60,5 +65,6 @@ export const {
   useGetTemplateQuery,
   useCreateTemplateMutation,
   useUpdateTemplateMutation,
-  useDeactivateTemplateMutation,
+  useActivateTemplateMutation,
+  useRetireTemplateMutation,
 } = templatesApi;

@@ -4,59 +4,33 @@ import { Box } from "@mui/material";
 import Sidebar, { SIDEBAR_WIDTH, COLLAPSED_WIDTH } from "./Sidebar";
 import Header from "./Header";
 import { routeInfo } from "@/data/nav";
+import { tokens } from "@/theme/theme";
 
+/** Same shell as the website dashboard: navy sidebar, white top bar and a white page panel on a light canvas */
 export default function DashboardLayout() {
   const location = useLocation();
-  
-  // Derive the active nav item directly from the URL. No effects needed.
   const activeNav = routeInfo(location.pathname).id;
-  
+
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const sidebar = isCollapsed ? COLLAPSED_WIDTH : SIDEBAR_WIDTH;
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        minHeight: "100vh",
-        backgroundColor: "var(--bg-primary)",
-        transition: "background-color 0.25s ease",
-      }}
-    >
-      <Sidebar 
+    <Box sx={{ minHeight: "100vh", bgcolor: tokens.bg.page }}>
+      <Sidebar
         activeNav={activeNav}
-        isCollapsed={isCollapsed} 
+        isCollapsed={isCollapsed}
         isMobileOpen={isMobileOpen}
-        onMobileClose={() => setIsMobileOpen(false)} 
+        onMobileClose={() => setIsMobileOpen(false)}
+        onToggleCollapse={() => setIsCollapsed((c) => !c)}
       />
 
-      <Box
-        component="main"
-        sx={{
-          ml: { 
-            xs: 0, 
-            md: `${isCollapsed ? COLLAPSED_WIDTH : SIDEBAR_WIDTH}px` 
-          },
-          width: { 
-            xs: "100%", 
-            md: `calc(100% - ${isCollapsed ? COLLAPSED_WIDTH : SIDEBAR_WIDTH}px)` 
-          },
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          minHeight: "100vh",
-          minWidth: 0,
-          backgroundColor: "var(--bg-primary)",
-          transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease",
-        }}
-      >
-        <Header 
-          onToggleMobile={() => setIsMobileOpen(true)}
-          onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
-        />
-        
-        <Box sx={{ flex: 1, p: { xs: 2, md: 5 }, overflow: "auto" }}>
-          <Outlet />
+      <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh", pl: { md: `${sidebar}px` }, transition: "padding .2s" }}>
+        <Header onToggleMobile={() => setIsMobileOpen(true)} />
+        <Box component="main" id="main" sx={{ flex: 1, px: 2, py: 2.5, minWidth: 0 }}>
+          <Box sx={{ bgcolor: "#FFFFFF", minHeight: "75vh", px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 2.5, sm: 3 } }}>
+            <Outlet />
+          </Box>
         </Box>
       </Box>
     </Box>

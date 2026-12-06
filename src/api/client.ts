@@ -11,21 +11,21 @@ export const http = axios.create({
   timeout: 60_000, // the backend can take ~40s to wake on Render's free plan
 });
 
-const NO_REFRESH = ["/admin/auth/refresh", "/admin/auth/logout"];
+const NO_REFRESH = ["/admin/auth/login", "/admin/auth/refresh", "/admin/auth/logout"];
 
 // Parallel 401s share one refresh call
 let refreshing: Promise<boolean> | null = null;
 
 /**
  * POST /admin/auth/refresh rotates the admin cookies.
- * Resolves false on 401 (no valid session); network errors and 5xx reject.
+ * Resolves false on 401/403 (no valid session or suspended); network errors and 5xx reject.
  */
-export function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<boolean> {
   refreshing ??= http
     .post("/admin/auth/refresh")
     .then(() => true)
     .catch((e: unknown) => {
-      if (axios.isAxiosError(e) && e.response?.status === 401) return false;
+      if (axios.isAxiosError(e) && (e.response?.status === 401 || e.response?.status === 403)) return false;
       throw e;
     })
     .finally(() => {

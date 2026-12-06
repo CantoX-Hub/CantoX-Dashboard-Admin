@@ -24,18 +24,36 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { CircleCheck, CircleOff, Crown, MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import { Archive, CircleCheck, Crown, MoreVertical, Pencil, Plus, Search } from "lucide-react";
 import toast from "react-hot-toast";
-import { StatusChip, TierChip } from "@/components/common/fields";
+import { DesignChip, StatusChip, TierChip } from "@/components/common/fields";
 import { useReason } from "@/components/common/ReasonDialog";
 import { imageBackground } from "@/lib/assets";
 import { timeAgo } from "@/lib/format";
-import { errorMessage, useDeactivateTemplateMutation, useGetTemplatesQuery, useUpdateTemplateMutation } from "@/redux/templatesApi";
+import {
+  errorMessage,
+  useActivateTemplateMutation,
+  useGetTemplatesQuery,
+  useRetireTemplateMutation,
+  useUpdateTemplateMutation,
+} from "@/redux/templatesApi";
 import type { Template, TemplateStatusFilter, TemplateTierFilter } from "@/types";
 
-const placeholder = "linear-gradient(150deg, #1B274B, #C98D2A)";
+const placeholder = "linear-gradient(150deg, #060D18, #C99532)";
 
-function RowActions({ template: t, onEdit, onToggleActive, onTogglePremium }: { template: Template; onEdit: () => void; onToggleActive: () => void; onTogglePremium: () => void }) {
+function RowActions({
+  template: t,
+  onEdit,
+  onActivate,
+  onRetire,
+  onTogglePremium,
+}: {
+  template: Template;
+  onEdit: () => void;
+  onActivate: () => void;
+  onRetire: () => void;
+  onTogglePremium: () => void;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const run = (fn: () => void) => () => {
     setAnchor(null);
@@ -55,10 +73,18 @@ function RowActions({ template: t, onEdit, onToggleActive, onTogglePremium }: { 
           <ListItemIcon><Crown size={16} /></ListItemIcon>
           <ListItemText slotProps={{ primary: { sx: { fontSize: 14 } } }}>{t.isPremium ? "Make free" : "Make premium"}</ListItemText>
         </MenuItem>
-        <MenuItem onClick={run(onToggleActive)} sx={{ color: t.active ? "error.main" : "success.main" }}>
-          <ListItemIcon sx={{ color: "inherit" }}>{t.active ? <CircleOff size={16} /> : <CircleCheck size={16} />}</ListItemIcon>
-          <ListItemText slotProps={{ primary: { sx: { fontSize: 14 } } }}>{t.active ? "Deactivate" : "Activate"}</ListItemText>
-        </MenuItem>
+        {t.status === "draft" && (
+          <MenuItem onClick={run(onActivate)} sx={{ color: "success.dark" }}>
+            <ListItemIcon sx={{ color: "inherit" }}><CircleCheck size={16} /></ListItemIcon>
+            <ListItemText slotProps={{ primary: { sx: { fontSize: 14 } } }}>Activate</ListItemText>
+          </MenuItem>
+        )}
+        {t.status !== "retired" && (
+          <MenuItem onClick={run(onRetire)} sx={{ color: "error.main" }}>
+            <ListItemIcon sx={{ color: "inherit" }}><Archive size={16} /></ListItemIcon>
+            <ListItemText slotProps={{ primary: { sx: { fontSize: 14 } } }}>Retire</ListItemText>
+          </MenuItem>
+        )}
       </Menu>
     </>
   );
@@ -69,7 +95,8 @@ export default function TemplatesPage() {
   const askReason = useReason();
   const { data = [], isLoading, isError, error, refetch } = useGetTemplatesQuery();
   const [updateTemplate] = useUpdateTemplateMutation();
-  const [deactivateTemplate] = useDeactivateTemplateMutation();
+  const [activateTemplate] = useActivateTemplateMutation();
+  const [retireTemplate] = useRetireTemplateMutation();
 
   const [status, setStatus] = useState<TemplateStatusFilter>("all");
   const [tier, setTier] = useState<TemplateTierFilter>("all");
@@ -80,29 +107,41 @@ export default function TemplatesPage() {
     return data
       .filter(
         (t) =>
-          (status === "all" || t.active === (status === "active")) &&
+          (status === "all" || t.status === status) &&
           (tier === "all" || t.isPremium === (tier === "premium")) &&
           (!q || t.name.toLowerCase().includes(q) || t.slug.includes(q) || t.description.toLowerCase().includes(q)),
       )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      // Library order, then newest
+      .sort((a, b) => a.sortOrder - b.sortOrder || b.updatedAt.localeCompare(a.updatedAt));
   }, [data, status, tier, search]);
 
-  const count = (s: TemplateStatusFilter) => (s === "all" ? data.length : data.filter((t) => t.active === (s === "active")).length);
+  const count = (s: TemplateStatusFilter) => (s === "all" ? data.length : data.filter((t) => t.status === s).length);
 
-  const toggleActive = async (t: Template) => {
+  const activate = async (t: Template) => {
+    const reason = await askReason({ title: `Activate ${t.name}`, defaultReason: "Ready for couples", confirmLabel: "Activate" });
+    if (!reason) return;
+    await toast
+      .promise(activateTemplate({ id: t.id, reason }).unwrap(), {
+        loading: "Activating…",
+        success: `${t.name} is now in the couples' library`,
+        error: (e) => errorMessage(e, "Could not activate the template."),
+      })
+      .catch(() => undefined);
+  };
+
+  const retire = async (t: Template) => {
     const reason = await askReason({
-      title: `${t.active ? "Deactivate" : "Activate"} ${t.name}`,
-      defaultReason: t.active ? "No longer offered to couples" : "Available to couples again",
-      confirmLabel: t.active ? "Deactivate" : "Activate",
-      danger: t.active,
+      title: `Retire ${t.name}? This can't be undone.`,
+      defaultReason: "No longer offered to couples",
+      confirmLabel: "Retire",
+      danger: true,
     });
     if (!reason) return;
-    const pending = t.active ? deactivateTemplate({ id: t.id, reason }).unwrap() : updateTemplate({ id: t.id, body: { active: true, reason } }).unwrap();
     await toast
-      .promise(pending, {
-        loading: t.active ? "Deactivating…" : "Activating…",
-        success: `${t.name} is ${t.active ? "now hidden from couples" : "live for couples"}`,
-        error: (e) => errorMessage(e, "Could not update the template."),
+      .promise(retireTemplate({ id: t.id, reason }).unwrap(), {
+        loading: "Retiring…",
+        success: `${t.name} is retired. Sites already on it keep working.`,
+        error: (e) => errorMessage(e, "Could not retire the template."),
       })
       .catch(() => undefined);
   };
@@ -127,10 +166,10 @@ export default function TemplatesPage() {
     <Stack spacing={3}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
         <Box>
-          <Typography variant="h3" sx={{ fontSize: { xs: 26, sm: 30 } }}>
+          <Typography variant="h3" sx={{ fontSize: { xs: 24, sm: 28 } }}>
             Templates
           </Typography>
-          <Typography sx={{ color: "text.secondary", mt: 0.5 }}>Active templates appear in every couple's template library.</Typography>
+          <Typography sx={{ color: "text.secondary", mt: 0.5 }}>Active templates appear in the couples' library, in library order. New templates start as drafts.</Typography>
         </Box>
         <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => navigate("/templates/new")} sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }}>
           New template
@@ -140,7 +179,7 @@ export default function TemplatesPage() {
       <Card sx={{ overflow: "hidden" }}>
         <Box sx={{ px: 2, pt: 1 }}>
           <Tabs value={status} onChange={(_, v) => setStatus(v)} variant="scrollable" sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
-            {(["all", "active", "inactive"] as const).map((s) => (
+            {(["all", "draft", "active", "retired"] as const).map((s) => (
               <Tab key={s} value={s} label={`${s[0]!.toUpperCase() + s.slice(1)} (${count(s)})`} sx={{ fontSize: 13.5 }} />
             ))}
           </Tabs>
@@ -169,8 +208,9 @@ export default function TemplatesPage() {
           <TableContainer>
             <Table sx={{ minWidth: { md: 760 } }}>
               <TableHead>
-                <TableRow sx={{ "& th": { fontSize: 12.5, fontWeight: 600, color: "text.secondary", bgcolor: "#F8F9FB" } }}>
+                <TableRow sx={{ "& th": { fontSize: 12.5, fontWeight: 600, color: "text.secondary", bgcolor: "#F6F6F8" } }}>
                   <TableCell>Template</TableCell>
+                  <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Website design</TableCell>
                   <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>Tier</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Updated</TableCell>
@@ -181,16 +221,16 @@ export default function TemplatesPage() {
                 {isLoading
                   ? Array.from({ length: 4 }, (_, i) => (
                       <TableRow key={i}>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={6}>
                           <Skeleton height={48} />
                         </TableCell>
                       </TableRow>
                     ))
                   : list.map((t) => (
-                      <TableRow key={t.id} hover sx={{ cursor: "pointer", opacity: t.active ? 1 : 0.75 }} onClick={() => navigate(`/templates/${t.id}/edit`)}>
+                      <TableRow key={t.id} hover sx={{ cursor: "pointer", opacity: t.status === "retired" ? 0.7 : 1 }} onClick={() => navigate(`/templates/${t.id}/edit`)}>
                         <TableCell sx={{ maxWidth: 0, width: "100%" }}>
                           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
-                            <Box sx={{ width: 72, height: 44, borderRadius: 1.5, flexShrink: 0, background: imageBackground(t.desktopBanner, placeholder), border: "1px solid", borderColor: "divider" }} />
+                            <Box sx={{ display: { xs: "none", sm: "block" }, width: 72, height: 44, borderRadius: 1.5, flexShrink: 0, background: imageBackground(t.desktopBanner, placeholder), border: "1px solid", borderColor: "divider" }} />
                             <Box sx={{ minWidth: 0 }}>
                               <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>{t.name}</Typography>
                               <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
@@ -199,18 +239,22 @@ export default function TemplatesPage() {
                             </Box>
                           </Stack>
                         </TableCell>
+                        <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>
+                          <DesignChip template={t} />
+                        </TableCell>
                         <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
                           <TierChip premium={t.isPremium} />
                         </TableCell>
                         <TableCell>
-                          <StatusChip active={t.active} />
+                          <StatusChip status={t.status} />
                         </TableCell>
                         <TableCell sx={{ display: { xs: "none", sm: "table-cell" }, whiteSpace: "nowrap", fontSize: 13, color: "text.secondary" }}>{timeAgo(t.updatedAt)}</TableCell>
                         <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                           <RowActions
                             template={t}
                             onEdit={() => navigate(`/templates/${t.id}/edit`)}
-                            onToggleActive={() => toggleActive(t)}
+                            onActivate={() => activate(t)}
+                            onRetire={() => retire(t)}
                             onTogglePremium={() => togglePremium(t)}
                           />
                         </TableCell>
