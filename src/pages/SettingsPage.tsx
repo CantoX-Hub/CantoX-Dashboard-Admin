@@ -4,7 +4,8 @@ import { Avatar, Box, Button, Card, Chip, CircularProgress, Divider, Stack, Typo
 import { LogOut, RefreshCw } from "lucide-react";
 import { API_BASE } from "@/api/config";
 import { checkHealth } from "@/api/upload";
-import { useAppDispatch } from "@/redux/hooks";
+import { initials } from "@/lib/format";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logoutAdmin } from "@/redux/slices/Auth";
 import { templatesApi } from "@/redux/templatesApi";
 
@@ -20,6 +21,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const admin = useAppSelector((s) => s.auth.admin);
   const [health, setHealth] = useState<"idle" | "checking" | "up" | "down">("idle");
 
   const ping = async () => {
@@ -30,7 +32,7 @@ export default function SettingsPage() {
   return (
     <Stack spacing={3} sx={{ maxWidth: 860 }}>
       <Box>
-        <Typography variant="h3" sx={{ fontSize: { xs: 26, sm: 30 } }}>
+        <Typography variant="h3" sx={{ fontSize: { xs: 24, sm: 28 } }}>
           Settings
         </Typography>
         <Typography sx={{ color: "text.secondary", mt: 0.5 }}>Your account and how this dashboard connects to CantoX.</Typography>
@@ -40,11 +42,14 @@ export default function SettingsPage() {
         <Typography sx={{ fontWeight: 600, mb: 2 }}>Account</Typography>
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
           <Avatar sx={{ width: 56, height: 56, bgcolor: "secondary.main", fontWeight: 600 }}>
-            A
+            {initials(admin?.name || admin?.email || "Admin") || "A"}
           </Avatar>
           <Box>
-            <Typography sx={{ fontWeight: 600 }}>CantoX admin</Typography>
-            <Typography sx={{ fontSize: 14, color: "text.secondary" }}>Signed in with Google. Your session is kept in secure cookies.</Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography sx={{ fontWeight: 600 }}>{admin?.name || "CantoX admin"}</Typography>
+              {admin?.status && <Chip size="small" color={admin.status === "active" ? "success" : "warning"} label={admin.status[0]!.toUpperCase() + admin.status.slice(1)} />}
+            </Stack>
+            <Typography sx={{ fontSize: 14, color: "text.secondary" }}>{admin?.email}</Typography>
           </Box>
         </Stack>
         <Divider sx={{ my: 2.5 }} />

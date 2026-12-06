@@ -1,15 +1,18 @@
-import { API_BASE } from "./config";
-import { refreshSession, request } from "./client";
+import { request } from "./client";
+import type { AdminProfile, LoginCredentials } from "@/types";
 
-/** Full-page redirect: the backend runs the Google OAuth flow, sets the admin cookies and sends the browser to /auth/callback */
-export const GOOGLE_AUTH_URL = `${API_BASE}/admin/auth/google`;
+/** Login answers { message, admin }; accept a bare profile too in case the envelope changes */
+function pickAdmin(body: AdminProfile | { admin: AdminProfile }): AdminProfile {
+  return "admin" in body ? body.admin : body;
+}
 
 export const authService = {
-  /**
-   * There is no admin /me endpoint, so a successful refresh is how we confirm
-   * the session cookies are valid (on page load and after the Google redirect).
-   */
-  checkSession: () => refreshSession(),
+  /** Sets the httpOnly admin cookies and returns the profile */
+  login: async (credentials: LoginCredentials) =>
+    pickAdmin(await request<AdminProfile | { admin: AdminProfile }>({ url: "/admin/auth/login", method: "POST", data: credentials })),
+
+  /** Current admin. A 401 here goes through the shared refresh in client.ts first */
+  me: async () => pickAdmin(await request<AdminProfile | { admin: AdminProfile }>({ url: "/admin/auth/me" })),
 
   logout: () => request<void>({ url: "/admin/auth/logout", method: "POST" }),
 };

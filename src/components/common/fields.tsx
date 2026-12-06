@@ -1,10 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Box, Button, Chip, CircularProgress, Stack, TextField, Typography } from "@mui/material";
-import { Crown, ImagePlus, Link2, X } from "lucide-react";
+import { ImagePlus, Link2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { getErrorMessage } from "@/api/client";
 import { uploadImage } from "@/api/upload";
 import { imageBackground } from "@/lib/assets";
+import { designStatus } from "@/lib/designSchemas";
+import type { Template, TemplateStatus } from "@/types";
 
 export function FieldLabel({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
@@ -15,9 +17,9 @@ export function FieldLabel({ children, hint }: { children: ReactNode; hint?: str
   );
 }
 
-const checker = "repeating-conic-gradient(#eceef2 0% 25%, #f8f9fb 0% 50%) 50% / 16px 16px";
+const checker = "repeating-conic-gradient(#E8E8EC 0% 25%, #F6F6F8 0% 50%) 50% / 16px 16px";
 
-/** Upload an image (POST /upload) or paste an image URL */
+/** Upload an image (POST /admin/upload) or paste an image URL */
 export function ImageField({
   label,
   hint,
@@ -130,20 +132,38 @@ export function ImageField({
   );
 }
 
-export function StatusChip({ active }: { active: boolean }) {
-  return (
-    <Chip
-      size="small"
-      label={active ? "Active" : "Inactive"}
-      sx={{ bgcolor: active ? "#E6F4EC" : "#ECEDF1", color: active ? "#1A6B3A" : "#535463", fontWeight: 600, fontSize: 12 }}
-    />
-  );
+/** Small square badges, the same as the website's template cards */
+const badge = { height: 22, borderRadius: "4px", fontWeight: 600, fontSize: 12, "& .MuiChip-label": { px: 1 } } as const;
+
+const STATUS_STYLE: Record<TemplateStatus, [label: string, bg: string, color: string]> = {
+  draft: ["Draft", "#F1F5F9", "#62676D"],
+  active: ["Active", "#E4F3E4", "#1F7A33"],
+  retired: ["Retired", "#F8EAEB", "#9E1F1F"],
+};
+
+export function StatusChip({ status }: { status: TemplateStatus }) {
+  const [label, bg, color] = STATUS_STYLE[status] ?? STATUS_STYLE.draft;
+  return <Chip size="small" label={label} sx={{ ...badge, bgcolor: bg, color }} />;
 }
 
 export function TierChip({ premium }: { premium: boolean }) {
   return premium ? (
-    <Chip size="small" icon={<Crown size={13} />} label="Premium" sx={{ bgcolor: "#FAF1DF", color: "#7A4D0A", fontWeight: 600, fontSize: 12, "& .MuiChip-icon": { color: "#C98D2A" } }} />
+    <Chip size="small" label="Premium" sx={{ ...badge, bgcolor: "#C9933A", color: "#FFFFFF" }} />
   ) : (
-    <Chip size="small" variant="outlined" label="Free" sx={{ fontWeight: 600, fontSize: 12 }} />
+    <Chip size="small" label="Free" sx={{ ...badge, bgcolor: "#EAF0F5", color: "#62676D", border: "1px solid #DDE1E4" }} />
   );
+}
+
+/** Whether couples can actually use the template on the website */
+export function DesignChip({ template }: { template: Pick<Template, "slug" | "customizationSchema"> }) {
+  const status = designStatus(template);
+  const [label, bg, color, title] =
+    status.kind === "ok"
+      ? [status.design.name, "#F6F6F8", "#0F0F0F", "Drawn by this website design"]
+      : status.kind === "not-ready"
+        ? [`${status.design.name} · not finished`, "#FBF4E6", "#7A4D0A", "Couples can open it but can't publish yet"]
+        : status.kind === "styling-pending"
+          ? ["Styling not saved", "#FBF4E6", "#7A4D0A", "Open and save the template to attach its colours and fonts"]
+          : ["No website design", "#F8EAEB", "#9E1F1F", "No design uses this slug, so couples don't see it"];
+  return <Chip size="small" label={label} title={title} sx={{ ...badge, bgcolor: bg, color, maxWidth: 220 }} />;
 }

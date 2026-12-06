@@ -1,27 +1,42 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import axios from "axios";
 import { authService } from "@/api/auth";
 import { getErrorMessage } from "@/api/client";
-import type { AuthStatus } from "@/types";
+import type { AdminProfile, AuthStatus, LoginCredentials } from "@/types";
 
 interface AuthState {
-  /** "checking": confirming the session cookies with the backend */
+  /** "checking": asking GET /admin/auth/me whether the cookies are still valid */
   status: AuthStatus;
+  admin: AdminProfile | null;
   error: string | null;
 }
 
 const initialState: AuthState = {
   status: "checking",
+  admin: null,
   error: null,
 };
 
-/** Runs on page load and after the Google redirect */
-export const checkSession = createAsyncThunk<boolean, void, { rejectValue: string }>(
-  "auth/checkSession",
+/** Runs once on page load. Signed out (no error) on 401; suspended accounts get the backend's message */
+export const fetchCurrentAdmin = createAsyncThunk<AdminProfile | null, void, { rejectValue: string }>(
+  "auth/me",
   async (_, { rejectWithValue }) => {
     try {
-      return await authService.checkSession();
+      return await authService.me();
     } catch (e) {
-      return rejectWithValue(getErrorMessage(e, "We couldn't confirm your session. Please try again."));
+      if (axios.isAxiosError(e) && e.response?.status === 401) return null;
+      return rejectWithValue(getErrorMessage(e, "We couldn't confirm your session. Please sign in again."));
+    }
+  },
+);
+
+export const loginAdmin = createAsyncThunk<AdminProfile, LoginCredentials, { rejectValue: string }>(
+  "auth/login",
+  async (credentials, { rejectWithValue }) => {
+    try {
+      return await authService.login(credentials);
+    } catch (e) {
+      return rejectWithValue(getErrorMessage(e, "We couldn't sign you in. Please try again."));
     }
   },
 );
@@ -38,12 +53,11 @@ const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
+    /** The refresh token was rejected mid-session */
     sessionExpired(state) {
+      if (state.status === "authenticated") state.error = "Your session has ended. Sign in again.";
       state.status = "unauthenticated";
-      state.error = "Your session has ended. Sign in again.";
-    },
-    setAuthError(state, { payload }: { payload: string | null }) {
-      state.error = payload;
+      state.admin = null;
     },
     clearAuthError(state) {
       state.error = null;
@@ -51,23 +65,36 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(checkSession.pending, (state) => {
+      .addCase(fetchCurrentAdmin.pending, (state) => {
         state.status = "checking";
       })
-      .addCase(checkSession.fulfilled, (state, { payload }) => {
+      .addCase(fetchCurrentAdmin.fulfilled, (state, { payload }) => {
+        state.admin = payload;
         state.status = payload ? "authenticated" : "unauthenticated";
-        if (payload) state.error = null;
       })
-      .addCase(checkSession.rejected, (state, { payload }) => {
+      .addCase(fetchCurrentAdmin.rejected, (state, { payload }) => {
+        state.admin = null;
         state.status = "unauthenticated";
         state.error = payload ?? null;
       })
+      .addCase(loginAdmin.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(loginAdmin.fulfilled, (state, { payload }) => {
+        state.admin = payload;
+        state.status = "authenticated";
+        state.error = null;
+      })
+      .addCase(loginAdmin.rejected, (state, { payload }) => {
+        state.error = payload ?? "We couldn't sign you in. Please try again.";
+      })
       .addCase(logoutAdmin.fulfilled, (state) => {
+        state.admin = null;
         state.status = "unauthenticated";
         state.error = null;
       });
   },
 });
 
-export const { sessionExpired, setAuthError, clearAuthError } = authSlice.actions;
+export const { sessionExpired, clearAuthError } = authSlice.actions;
 export default authSlice.reducer;

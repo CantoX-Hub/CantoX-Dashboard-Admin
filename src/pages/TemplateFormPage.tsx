@@ -18,21 +18,23 @@ import {
 import { ArrowLeft, Save } from "lucide-react";
 import toast from "react-hot-toast";
 import { ImageField, StatusChip, TierChip } from "@/components/common/fields";
+import { useReason } from "@/components/common/ReasonDialog";
+import { designForSlug, sameSchema, WEBSITE_DESIGNS } from "@/lib/designSchemas";
 import { slugify, timeAgo } from "@/lib/format";
 import {
   errorMessage,
+  useActivateTemplateMutation,
   useCreateTemplateMutation,
   useGetTemplateQuery,
+  useRetireTemplateMutation,
   useUpdateTemplateMutation,
 } from "@/redux/templatesApi";
-import type { Template, TemplateFields, UpdateTemplateBody } from "@/types";
+import type { CustomizationSchema, Template, TemplateFields, UpdateTemplateBody } from "@/types";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DESCRIPTION_MAX = 300;
 
-interface FormState extends TemplateFields {
-  active: boolean;
-}
+type FormState = TemplateFields;
 
 const EMPTY: FormState = {
   name: "",
@@ -41,7 +43,7 @@ const EMPTY: FormState = {
   desktopBanner: "",
   mobileBanner: "",
   isPremium: false,
-  active: true,
+  sortOrder: 0,
 };
 
 function fromTemplate(t: Template): FormState {
@@ -52,7 +54,7 @@ function fromTemplate(t: Template): FormState {
     desktopBanner: t.desktopBanner,
     mobileBanner: t.mobileBanner,
     isPremium: t.isPremium,
-    active: t.active,
+    sortOrder: t.sortOrder ?? 0,
   };
 }
 
@@ -61,6 +63,8 @@ function clean(f: FormState): FormState {
 }
 
 type Errors = Partial<Record<keyof FormState | "reason", string>>;
+
+const validOrder = (n: number) => Number.isInteger(n) && n >= 0;
 
 function validate(f: FormState, reason: string): Errors {
   const e: Errors = {};
@@ -71,6 +75,7 @@ function validate(f: FormState, reason: string): Errors {
   else if (f.description.length > DESCRIPTION_MAX) e.description = `Keep it under ${DESCRIPTION_MAX} characters.`;
   if (!f.desktopBanner) e.desktopBanner = "Add a desktop banner.";
   if (!f.mobileBanner) e.mobileBanner = "Add a mobile banner.";
+  if (!validOrder(f.sortOrder)) e.sortOrder = "Use a whole number, 0 or more.";
   if (!reason.trim()) e.reason = "Add a reason for the audit log.";
   return e;
 }
@@ -106,7 +111,12 @@ export default function TemplateFormPage() {
   const existing = useGetTemplateQuery(id ?? "", { skip: !isEdit });
   const [createTemplate, createState] = useCreateTemplateMutation();
   const [updateTemplate, updateState] = useUpdateTemplateMutation();
-  const saving = createState.isLoading || updateState.isLoading;
+  const [activateTemplate, activateState] = useActivateTemplateMutation();
+  const [retireTemplate, retireState] = useRetireTemplateMutation();
+  const askReason = useReason();
+  const saving = createState.isLoading || updateState.isLoading || activateState.isLoading || retireState.isLoading;
+  // New templates are drafts; this adds them to the library straight after creating
+  const [activateNow, setActivateNow] = useState(true);
 
   const [initial, setInitial] = useState<FormState>(EMPTY);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -114,6 +124,8 @@ export default function TemplateFormPage() {
   const [slugTouched, setSlugTouched] = useState(isEdit);
   const [submitted, setSubmitted] = useState(false);
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  // The schema the backend has for this template
+  const [savedSchema, setSavedSchema] = useState<CustomizationSchema | null>(null);
 
   // Load the template into the form once
   if (existing.data && loadedId !== existing.data.id) {
@@ -121,19 +133,30 @@ export default function TemplateFormPage() {
     setLoadedId(existing.data.id);
     setInitial(f);
     setForm(f);
+    setSavedSchema(existing.data.customizationSchema);
   }
 
   const cleaned = clean(form);
   const diff = useMemo(() => changes(clean(initial), clean(form)), [initial, form]);
-  const dirty = Object.keys(diff).length > 0;
+
+  // The website design with this slug supplies the colours and fonts couples can change.
+  // Sent on create, and on edit whenever the saved schema doesn't match the design.
+  const design = designForSlug(cleaned.slug);
+  const schemaUpdate = design && !sameSchema(savedSchema, design.schema) ? design.schema : null;
+  const schemaPending = isEdit && !!schemaUpdate;
+  // Couples' sites find their design through the slug, so it can't change once a saved template is linked
+  const slugLocked = isEdit && !!designForSlug(initial.slug);
+  const fieldsDirty = Object.keys(diff).length > 0;
+  const dirty = fieldsDirty || schemaPending;
   const errors = submitted ? validate(cleaned, reason) : {};
 
+  // Leave warnings only for the admin's own edits, not a pending schema update
   useEffect(() => {
-    if (!dirty) return;
+    if (!fieldsDirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [fieldsDirty]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -153,20 +176,24 @@ export default function TemplateFormPage() {
 
     try {
       if (isEdit && id) {
-        const body: UpdateTemplateBody = { ...diff, reason: why };
+        const body: UpdateTemplateBody = { ...diff, ...(schemaUpdate ? { customizationSchema: schemaUpdate } : {}), reason: why };
         const saved = await updateTemplate({ id, body }).unwrap();
         const f = fromTemplate(saved);
         setInitial(f);
         setForm(f);
+        setSavedSchema(saved.customizationSchema);
         setReason("");
         setSubmitted(false);
         toast.success(`${saved.name} updated`);
       } else {
-        const { active, ...fields } = cleaned;
-        let created = await createTemplate({ ...fields, reason: why }).unwrap();
-        // POST has no `active`; apply it when the admin chose to keep the template hidden
-        if (created.active !== active) {
-          created = await updateTemplate({ id: created.id, body: { active, reason: why } }).unwrap();
+        let created = await createTemplate({
+          ...cleaned,
+          ...(design ? { customizationSchema: design.schema } : {}),
+          reason: why,
+        }).unwrap();
+        // POST creates a draft; activate it when the admin chose to add it to the library now
+        if (activateNow && created.status === "draft") {
+          created = await activateTemplate({ id: created.id, reason: why }).unwrap();
         }
         setInitial(fromTemplate(created));
         setForm(fromTemplate(created));
@@ -178,8 +205,25 @@ export default function TemplateFormPage() {
     }
   };
 
+  const changeStatus = async (action: "activate" | "retire") => {
+    const t = existing.data;
+    if (!t || !id) return;
+    const why = await askReason(
+      action === "activate"
+        ? { title: `Activate ${t.name}`, defaultReason: "Ready for couples", confirmLabel: "Activate" }
+        : { title: `Retire ${t.name}? This can't be undone.`, defaultReason: "No longer offered to couples", confirmLabel: "Retire", danger: true }
+    );
+    if (!why) return;
+    try {
+      const saved = await (action === "activate" ? activateTemplate : retireTemplate)({ id, reason: why }).unwrap();
+      toast.success(action === "activate" ? `${saved.name} is now in the couples' library` : `${saved.name} is retired`);
+    } catch (err) {
+      toast.error(errorMessage(err, `Could not ${action} the template.`));
+    }
+  };
+
   const leave = () => {
-    if (dirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
+    if (fieldsDirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
     navigate("/templates");
   };
 
@@ -213,7 +257,7 @@ export default function TemplateFormPage() {
         {isEdit && !loading && (
           <Stack direction="row" spacing={1}>
             <TierChip premium={initial.isPremium} />
-            <StatusChip active={initial.active} />
+            {existing.data && <StatusChip status={existing.data.status} />}
           </Stack>
         )}
       </Stack>
@@ -247,15 +291,34 @@ export default function TemplateFormPage() {
                   label="URL slug"
                   fullWidth
                   required
+                  disabled={slugLocked}
                   value={form.slug}
                   onChange={(e) => {
                     setSlugTouched(true);
                     set("slug", e.target.value.toLowerCase().replace(/\s+/g, "-"));
                   }}
                   error={!!errors.slug}
-                  helperText={errors.slug ?? "Unique. Used in links, e.g. classic-elegance."}
+                  helperText={
+                    errors.slug ??
+                    (slugLocked
+                      ? "Locked. Couples' sites on this template find their website design through this slug."
+                      : "Unique. Picks the website design, e.g. burgundy-navy-blue.")
+                  }
                   slotProps={{ input: { startAdornment: <InputAdornment position="start">/</InputAdornment> } }}
                 />
+                {cleaned.slug &&
+                  (design ? (
+                    <Alert severity={design.ready ? "success" : "warning"} sx={{ fontSize: 13 }}>
+                      Uses the website's <b>{design.name}</b> design. Its colours and fonts are{" "}
+                      {schemaPending || !isEdit ? "attached automatically when you save" : "attached"}.
+                      {!design.ready && " This design isn't finished on the website yet: couples can open it but can't publish their site."}
+                    </Alert>
+                  ) : (
+                    <Alert severity="warning" sx={{ fontSize: 13 }}>
+                      No website design uses this slug yet, so couples won't see this template in the library. Designs:{" "}
+                      {Object.keys(WEBSITE_DESIGNS).join(", ")}.
+                    </Alert>
+                  ))}
                 <TextField
                   label="Description"
                   placeholder="A timeless, elegant wedding template."
@@ -294,24 +357,64 @@ export default function TemplateFormPage() {
                   label={
                     <Box>
                       <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Premium</Typography>
-                      <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>Only couples on a paid plan can use it.</Typography>
+                      <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>Anyone can draft on it; publishing needs Premium.</Typography>
                     </Box>
                   }
                   sx={{ alignItems: "flex-start", m: 0, gap: 1, "& .MuiSwitch-root": { mt: -0.5 } }}
                 />
                 <Divider />
-                <FormControlLabel
-                  control={<Switch checked={form.active} onChange={(e) => set("active", e.target.checked)} />}
-                  label={
-                    <Box>
-                      <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Active</Typography>
-                      <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                        {form.active ? "Couples can find and use it." : "Hidden from couples. Weddings already using it keep working."}
-                      </Typography>
-                    </Box>
-                  }
-                  sx={{ alignItems: "flex-start", m: 0, gap: 1, "& .MuiSwitch-root": { mt: -0.5 } }}
+                <TextField
+                  label="Library order"
+                  type="number"
+                  size="small"
+                  value={Number.isNaN(form.sortOrder) ? "" : form.sortOrder}
+                  onChange={(e) => set("sortOrder", e.target.value === "" ? NaN : Number(e.target.value))}
+                  error={!!errors.sortOrder}
+                  helperText={errors.sortOrder ?? "Lower numbers appear first in the library."}
+                  slotProps={{ htmlInput: { min: 0, step: 1 } }}
                 />
+                <Divider />
+                {isEdit && existing.data ? (
+                  <Box>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Status</Typography>
+                      <StatusChip status={existing.data.status} />
+                    </Stack>
+                    <Typography sx={{ fontSize: 12.5, color: "text.secondary", mt: 0.5 }}>
+                      {existing.data.status === "draft"
+                        ? "Only admins can see it. Activate it to add it to the library."
+                        : existing.data.status === "active"
+                          ? "In the couples' library."
+                          : "Hidden for good. Sites already on it keep working."}{" "}
+                      Version {existing.data.version}.
+                    </Typography>
+                    {existing.data.status !== "retired" && (
+                      <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+                        {existing.data.status === "draft" && (
+                          <Button size="small" variant="outlined" disabled={saving} onClick={() => changeStatus("activate")}>
+                            Activate
+                          </Button>
+                        )}
+                        <Button size="small" color="error" disabled={saving} onClick={() => changeStatus("retire")}>
+                          Retire
+                        </Button>
+                      </Stack>
+                    )}
+                  </Box>
+                ) : (
+                  <FormControlLabel
+                    control={<Switch checked={activateNow} onChange={(e) => setActivateNow(e.target.checked)} />}
+                    label={
+                      <Box>
+                        <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Add to the library now</Typography>
+                        <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                          {activateNow ? "Activated as soon as it's created." : "Saved as a draft only admins can see."}
+                        </Typography>
+                      </Box>
+                    }
+                    sx={{ alignItems: "flex-start", m: 0, gap: 1, "& .MuiSwitch-root": { mt: -0.5 } }}
+                  />
+                )}
               </Stack>
             </Section>
 
@@ -344,7 +447,7 @@ export default function TemplateFormPage() {
                 </Button>
                 {isEdit && existing.data && (
                   <Typography sx={{ fontSize: 12, color: "text.secondary", textAlign: "center" }}>
-                    {dirty ? "You have unsaved changes · " : ""}Last updated {timeAgo(existing.data.updatedAt)}
+                    {fieldsDirty ? "You have unsaved changes · " : ""}Last updated {timeAgo(existing.data.updatedAt)}
                   </Typography>
                 )}
               </Stack>

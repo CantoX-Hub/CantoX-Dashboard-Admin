@@ -1,27 +1,35 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Box, IconButton, Menu, MenuItem, Tooltip, Typography } from "@mui/material";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import MenuIcon from "@mui/icons-material/Menu";
-import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
-import TabletMacOutlinedIcon from "@mui/icons-material/TabletMacOutlined";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
+import { Avatar, Box, Divider, IconButton, Menu, MenuItem, Tooltip, Typography } from "@mui/material";
+import { ChevronDown, ChevronRight, LayoutGrid, LogOut, Menu as MenuIcon, RefreshCw, Settings } from "lucide-react";
 import { routeInfo } from "@/data/nav";
-import { useAppDispatch } from "@/redux/hooks";
+import { initials } from "@/lib/format";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logoutAdmin } from "@/redux/slices/Auth";
 import { templatesApi } from "@/redux/templatesApi";
+import { tokens } from "@/theme/theme";
 
 interface HeaderProps {
   onToggleMobile: () => void;
-  onToggleCollapse: () => void;
 }
 
+function AdminAvatar({ name, size }: { name: string; size: number }) {
+  return (
+    <Avatar sx={{ width: size, height: size, bgcolor: "#F3E8D2", color: "#7A5A17", fontSize: size * 0.4, fontWeight: 600 }}>
+      {initials(name) || "A"}
+    </Avatar>
+  );
+}
 
-export default function Header({ onToggleMobile, onToggleCollapse }: HeaderProps) {
+/** Same top bar as the website dashboard: breadcrumb on the left, actions and the account menu on the right */
+export default function Header({ onToggleMobile }: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const admin = useAppSelector((s) => s.auth.admin);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const pageLabel = routeInfo(location.pathname).label;
+  const page = routeInfo(location.pathname);
+  const name = admin?.name || admin?.email || "Admin";
 
   const signOut = async () => {
     setAnchorEl(null);
@@ -30,63 +38,96 @@ export default function Header({ onToggleMobile, onToggleCollapse }: HeaderProps
     navigate("/login", { replace: true });
   };
 
+  const crumbLink = { display: "flex", alignItems: "center", gap: 0.75, px: 0.5, borderRadius: 1, textDecoration: "none", fontSize: 13 } as const;
+
   return (
     <Box
       component="header"
       sx={{
-        height: 60,
-        backgroundColor: "var(--bg-primary)",
-        borderBottom: "1px solid var(--border)",
-        display: "flex",
-        alignItems: "center",
-        px: { xs: 2, md: 3 },
-        gap: 2,
         position: "sticky",
         top: 0,
-        zIndex: 90,
-        flexShrink: 0,
+        zIndex: 1000,
+        mx: 2,
+        height: 64,
+        display: "flex",
+        alignItems: "center",
+        gap: 1.5,
+        px: { xs: 2, sm: 3 },
+        bgcolor: "#FFFFFF",
+        borderBottom: `1px solid ${tokens.border.default}`,
       }}
     >
-      <IconButton onClick={onToggleMobile} size="small" aria-label="Open menu" sx={{ display: { xs: "flex", md: "none" }, color: "var(--text-muted)" }}>
-        <MenuIcon />
-      </IconButton>
-      <IconButton onClick={onToggleCollapse} size="small" aria-label="Collapse sidebar" sx={{ display: { xs: "none", md: "flex" }, color: "var(--text-muted)" }}>
-        <MenuIcon />
+      <IconButton onClick={onToggleMobile} aria-label="Open menu" sx={{ display: { md: "none" }, ml: -1 }}>
+        <MenuIcon size={20} />
       </IconButton>
 
       {/* Breadcrumb */}
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexShrink: 0 }}>
-        <TabletMacOutlinedIcon sx={{ fontSize: 15, color: "var(--text-muted)" }} />
-        <Typography sx={{ fontSize: 12, color: "var(--text-muted)", display: { xs: "none", sm: "block" } }}>Admin</Typography>
-        <Typography sx={{ fontSize: 12, color: "var(--text-muted)", display: { xs: "none", sm: "block" } }}>/</Typography>
-        <Typography sx={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>{pageLabel}</Typography>
+      <Box component="nav" aria-label="Breadcrumb" sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+        <Box
+          component={RouterLink}
+          to="/"
+          sx={{ ...crumbLink, color: page.id === "dashboard" ? tokens.text.primary : tokens.text.tertiary, fontWeight: page.id === "dashboard" ? 600 : 400, "&:hover": { color: tokens.text.primary } }}
+        >
+          <LayoutGrid size={14} />
+          {/* On phones the current page gets the room */}
+          <Box component="span" sx={{ display: page.id === "dashboard" ? "inline" : { xs: "none", sm: "inline" } }}>
+            Dashboard
+          </Box>
+        </Box>
+        {page.id !== "dashboard" && (
+          <>
+            <ChevronRight size={14} color="#C4C4CC" aria-hidden />
+            <Box component="span" aria-current="page" sx={{ ...crumbLink, color: tokens.text.primary, fontWeight: 700, minWidth: 0 }}>
+              <page.icon size={14} />
+              <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {page.label}
+              </Box>
+            </Box>
+          </>
+        )}
       </Box>
-
 
       <Box sx={{ flex: 1 }} />
 
       <Tooltip title="Refresh data">
-        <IconButton size="small" aria-label="Refresh data" sx={{ color: "var(--text-muted)" }} onClick={() => dispatch(templatesApi.util.invalidateTags(["Template"]))}>
-          <RefreshOutlinedIcon sx={{ fontSize: 18 }} />
+        <IconButton
+          aria-label="Refresh data"
+          onClick={() => dispatch(templatesApi.util.invalidateTags(["Template"]))}
+          sx={{ display: { xs: "none", sm: "inline-flex" }, border: `1px solid ${tokens.border.default}`, width: 40, height: 40, color: tokens.text.primary }}
+        >
+          <RefreshCw size={17} />
         </IconButton>
       </Tooltip>
 
-      {/* Profile */}
+      {/* Account */}
       <Box
         component="button"
         type="button"
         onClick={(e) => setAnchorEl(e.currentTarget)}
         aria-label="Account menu"
-        sx={{ display: "flex", alignItems: "center", gap: 1, cursor: "pointer", border: 0, bgcolor: "transparent", font: "inherit", p: 0.5, borderRadius: 2, "&:hover": { bgcolor: "rgba(0,0,0,0.04)" } }}
+        aria-haspopup="menu"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          height: 40,
+          pl: 0.5,
+          pr: { xs: 1, sm: 1.5 },
+          border: `1px solid ${tokens.border.default}`,
+          borderRadius: 2,
+          bgcolor: "transparent",
+          font: "inherit",
+          color: tokens.text.primary,
+          cursor: "pointer",
+          "&:hover": { bgcolor: tokens.bg.subtle },
+          "&:focus-visible": { outline: `2px solid ${tokens.brand.accent}`, outlineOffset: 2 },
+        }}
       >
-        <Avatar sx={{ width: 32, height: 32, fontSize: 13, fontWeight: 600, bgcolor: "secondary.main", border: "2px solid var(--accent-gold)" }}>
-          A
-        </Avatar>
-        <Box sx={{ display: { xs: "none", sm: "block" }, textAlign: "left" }}>
-          <Typography sx={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.2 }}>Admin</Typography>
-          <Typography sx={{ fontSize: 10, color: "var(--text-muted)", lineHeight: 1 }}>Signed in with Google</Typography>
+        <AdminAvatar name={name} size={30} />
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, fontSize: 14, fontWeight: 500, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {admin?.name || "Admin"}
         </Box>
-        <KeyboardArrowDownIcon sx={{ fontSize: 14, color: "var(--text-muted)" }} />
+        <ChevronDown size={16} color={tokens.text.secondary} style={{ transition: "transform .15s", transform: anchorEl ? "rotate(180deg)" : "none" }} />
       </Box>
 
       <Menu
@@ -95,19 +136,29 @@ export default function Header({ onToggleMobile, onToggleCollapse }: HeaderProps
         onClose={() => setAnchorEl(null)}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{ paper: { sx: { mt: 1, minWidth: 180, borderRadius: "12px", border: "1px solid var(--border)", boxShadow: "0 10px 30px rgba(0,0,0,0.08)" } } }}
+        slotProps={{ paper: { sx: { mt: 1, minWidth: 220 } } }}
       >
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", px: 2, pt: 1, pb: 1.5 }}>
+          <AdminAvatar name={name} size={44} />
+          <Typography sx={{ mt: 1, fontSize: 14, fontWeight: 600 }}>{admin?.name || "Admin"}</Typography>
+          {admin?.email && (
+            <Typography noWrap sx={{ fontSize: 12, color: "text.secondary", maxWidth: 200 }}>
+              {admin.email}
+            </Typography>
+          )}
+        </Box>
+        <Divider />
         <MenuItem
           onClick={() => {
             setAnchorEl(null);
             navigate("/settings");
           }}
-          sx={{ fontSize: 13 }}
+          sx={{ fontSize: 14, gap: 1.25, mt: 0.5 }}
         >
-          Account settings
+          <Settings size={16} /> Account settings
         </MenuItem>
-        <MenuItem onClick={signOut} sx={{ fontSize: 13, color: "error.main", fontWeight: 600 }}>
-          Sign out
+        <MenuItem onClick={signOut} sx={{ fontSize: 14, gap: 1.25, color: "error.main" }}>
+          <LogOut size={16} /> Sign out
         </MenuItem>
       </Menu>
     </Box>

@@ -1,214 +1,187 @@
-import { createTheme, alpha } from "@mui/material/styles";
+import { createTheme } from "@mui/material/styles";
 
 // ============================================================================
-// 1. PRIMITIVE COLOR TOKENS (Collection 1)
+// Design tokens. The same values as the CantoX website dashboard
+// (cantoX-website: app/component/dashboard/theme.ts and the dashboard shell),
+// so the admin looks and feels like the product couples use.
 // ============================================================================
 export const primitives = {
-  navy: {
-    950: "#0D0F1A",
-    900: "#0D1426",
-    800: "#121C38",
-    700: "#1B274B",
-    600: "#22335E",
-    500: "#2D457D",
-    400: "#3D6490",
-    300: "#5A82AB",
-    200: "#8AAABF",
-    100: "#C4D3E0",
-    50: "#EAF0F5",
-  },
-  amber: {
-    950: "#5C3A08",
-    900: "#7A4B0A",
-    800: "#9A620E",
-    700: "#B87A13",
-    600: "#C98D2A",
-    500: "#D4A25A",
-    400: "#DFBA78",
-    300: "#EBCDA0",
-    200: "#F0DFCD",
-    100: "#F5ECE0",
-    50: "#FAF6EE",
-  },
+  navy: { 950: "#060D18", 900: "#060D18", 800: "#11151D", 700: "#171A20", 50: "#EAF0F5" },
+  gold: { 700: "#A87A22", 600: "#C99532", 500: "#C9933A", 100: "#F3E8D2", 50: "#FBF4E6" },
   neutral: {
-    950: "#0A0B0E",
-    900: "#1A1B20",
-    800: "#2C2D35",
-    700: "#3D3E4B",
-    600: "#535463",
-    500: "#686A7A",
-    400: "#857E75",
-    300: "#A8A2A8",
-    200: "#CBC3BB",
-    100: "#E2DDD8",
-    50: "#F5F3EF",
-    0: "#FCFCFA",
+    950: "#0F0F0F",
+    800: "#252A33",
+    700: "#4B5563",
+    600: "#6B7280",
+    400: "#9CA3AF",
+    300: "#C4C4CC",
+    200: "#E8E8EC",
+    100: "#F1F5F9",
+    50: "#F6F6F8",
   },
   status: {
     white: "#FFFFFF",
-    ivory: "#F8F7F3",
-    successBg: "#E6F4EC",
-    successText: "#1A6B3A",
-    successBorder: "#A6D9BB",
+    successBg: "#E4F3E4",
+    successText: "#1F7A33",
     errorBg: "#F8EAEB",
-    errorText: "#9E1F1F",
-    errorBorder: "#F0A3AA",
-    warningBg: "#FDF3E0",
+    errorText: "#B42318",
+    warningBg: "#FBF4E6",
     warningText: "#7A4D0A",
-    warningBorder: "#F0CF80",
+    infoBg: "#EAF0F5",
+    infoText: "#11151D",
   },
 } as const;
 
-// ============================================================================
-// 2. SEMANTIC TOKENS (Light Mode Default)
-// ============================================================================
 export const tokens = {
   bg: {
-    page: "#F5F6F8",
+    /** Canvas behind the white content panel */
+    page: primitives.navy[50],
     surface: primitives.status.white,
-    surfaceRaised: primitives.status.white,
-    surfaceOverlay: primitives.navy[800],
     subtle: primitives.neutral[50],
     muted: primitives.neutral[100],
   },
   text: {
     primary: primitives.neutral[950],
+    heading: primitives.navy[950],
     secondary: primitives.neutral[600],
     tertiary: primitives.neutral[400],
-    disabled: primitives.neutral[200],
     inverse: primitives.status.white,
-    accent: primitives.amber[700],
-    onDark: primitives.neutral[50],
   },
   border: {
-    default: "#ECEDF1",
-    strong: primitives.neutral[200],
-    stronger: primitives.neutral[400],
-    accent: primitives.amber[600],
-    focus: primitives.amber[600],
+    default: primitives.neutral[200],
+    strong: "#D5D9E0",
+    focus: primitives.gold[600],
   },
   brand: {
-    primary: primitives.navy[900], // Deep navy sidebar & layout header
-    accent: primitives.amber[600],  // Gold CTAs
-    accentSoft: primitives.amber[100],
-    accentHover: primitives.amber[800],
-  },
-  interactive: {
-    default: primitives.navy[900],
-    hover: primitives.navy[800],
-    active: primitives.navy[950],
-    disabled: primitives.neutral[200],
-    focusRing: primitives.amber[600],
+    /** Sidebar and dark panels */
+    primary: primitives.navy[950],
+    /** Buttons, links and highlights */
+    accent: primitives.gold[600],
+    accentSoft: primitives.gold[50],
+    accentHover: primitives.gold[700],
   },
 } as const;
 
-// ============================================================================
-// 3. MUI THEME INITIALIZATION
-// ============================================================================
+const HEADING = '"Cal Sans", "DM Sans", system-ui, sans-serif';
+// Cal Sans has one weight; anything bolder would be faked by the browser
+const heading = { fontFamily: HEADING, fontWeight: 400, color: tokens.text.heading, letterSpacing: "0.005em" } as const;
+const menuPaper = { border: `1px solid ${tokens.border.default}`, boxShadow: "0 12px 32px rgba(6,13,24,0.10)" } as const;
+
 const theme = createTheme({
   cssVariables: true,
   palette: {
     mode: "light",
-    primary: {
-      main: tokens.brand.accent,
-      dark: tokens.brand.accentHover,
-      contrastText: "#FFFFFF",
-    },
-    secondary: {
-      main: tokens.brand.primary,
-      contrastText: "#FFFFFF",
-    },
-    success: {
-      main: primitives.status.successText,
-      light: primitives.status.successBg,
-    },
-    warning: {
-      main: primitives.status.warningText,
-      light: primitives.status.warningBg,
-    },
-    error: {
-      main: primitives.status.errorText,
-      light: primitives.status.errorBg,
-    },
-    background: {
-      default: tokens.bg.page,
-      paper: tokens.bg.surface,
-    },
-    text: {
-      primary: tokens.text.primary,
-      secondary: tokens.text.secondary,
-    },
+    primary: { main: tokens.brand.accent, dark: tokens.brand.accentHover, contrastText: "#FFFFFF" },
+    secondary: { main: tokens.brand.primary, contrastText: "#FFFFFF" },
+    success: { main: "#16A34A", dark: primitives.status.successText, light: primitives.status.successBg },
+    warning: { main: "#D97706", dark: primitives.status.warningText, light: primitives.status.warningBg },
+    error: { main: "#E5484D", dark: primitives.status.errorText, light: primitives.status.errorBg },
+    background: { default: tokens.bg.page, paper: tokens.bg.surface },
+    text: { primary: tokens.text.primary, secondary: tokens.text.secondary },
     divider: tokens.border.default,
   },
-  shape: { borderRadius: 14 },
+  shape: { borderRadius: 8 },
   typography: {
-    fontFamily: '"Inter", system-ui, -apple-system, sans-serif',
-    h1: { fontFamily: '"Fraunces", serif', fontWeight: 600 },
-    h2: { fontFamily: '"Fraunces", serif', fontWeight: 600 },
-    h3: { fontFamily: '"Fraunces", serif', fontWeight: 600, fontSize: "1.6rem" },
-    h4: { fontFamily: '"Fraunces", serif', fontWeight: 600, fontSize: "1.35rem" },
-    h5: { fontWeight: 600 },
-    h6: { fontWeight: 600 },
+    fontFamily: '"DM Sans", system-ui, -apple-system, sans-serif',
+    h1: heading,
+    h2: heading,
+    h3: { ...heading, fontSize: "1.75rem" },
+    h4: { ...heading, fontSize: "1.375rem" },
+    h5: { ...heading, fontSize: "1.125rem" },
+    h6: { ...heading, fontSize: "1rem" },
     button: { textTransform: "none", fontWeight: 600 },
   },
   components: {
     MuiCssBaseline: {
-      styleOverrides: {
-        body: {
-          backgroundColor: tokens.bg.page,
-          color: tokens.text.primary,
-        },
-      },
+      styleOverrides: { body: { backgroundColor: tokens.bg.page, color: tokens.text.primary } },
     },
     MuiPaper: {
       defaultProps: { elevation: 0 },
-      styleOverrides: {
-        root: { backgroundImage: "none" },
-      },
+      styleOverrides: { root: { backgroundImage: "none" }, rounded: { borderRadius: 12 } },
     },
     MuiCard: {
       defaultProps: { elevation: 0 },
       styleOverrides: {
-        root: {
-          border: `1px solid ${tokens.border.default}`,
-          borderRadius: 16,
-          backgroundColor: tokens.bg.surface,
-        },
+        root: { border: `1px solid ${tokens.border.default}`, borderRadius: 12, backgroundColor: tokens.bg.surface },
       },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: {
-          borderRadius: 10,
-          paddingInline: 18,
-          paddingBlock: 8,
+        root: { borderRadius: 4, paddingInline: 16, minHeight: 40, fontSize: 14 },
+        sizeSmall: { minHeight: 32, paddingInline: 10, fontSize: 13 },
+        sizeLarge: { minHeight: 44 },
+        // The website's secondary button: light grey fill
+        outlined: {
+          borderColor: tokens.border.default,
+          color: primitives.navy[800],
+          "&:hover": { borderColor: tokens.border.strong, backgroundColor: primitives.neutral[50] },
         },
       },
-      // TYPE-SAFE FIX FOR containedPrimary / VARIANT STYLING
       variants: [
         {
           props: { variant: "contained", color: "primary" },
-          style: {
-            backgroundColor: tokens.brand.accent,
-            color: "#FFFFFF",
-            boxShadow: `0 6px 16px ${alpha(tokens.brand.accent, 0.28)}`,
-            "&:hover": {
-              backgroundColor: tokens.brand.accentHover,
-              boxShadow: `0 8px 20px ${alpha(tokens.brand.accent, 0.34)}`,
-            },
-          },
+          style: { "&:hover": { backgroundColor: tokens.brand.accentHover } },
         },
       ],
     },
-    MuiChip: {
+    MuiIconButton: {
+      styleOverrides: {
+        root: { borderRadius: 8, "&:focus-visible": { outline: `2px solid ${tokens.brand.accent}`, outlineOffset: 2 } },
+      },
+    },
+    MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: 8,
-          fontWeight: 500,
+          backgroundColor: "#FFFFFF",
+          borderRadius: 4,
+          "& .MuiOutlinedInput-notchedOutline": { borderColor: tokens.border.default },
+          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: tokens.border.strong },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: tokens.brand.accent, borderWidth: 1 },
+          "&.Mui-disabled": { backgroundColor: primitives.neutral[50] },
         },
       },
     },
+    MuiInputLabel: {
+      styleOverrides: { root: { "&.Mui-focused": { color: primitives.navy[800] } } },
+    },
+    MuiTabs: {
+      styleOverrides: { indicator: { backgroundColor: tokens.text.heading, height: 2 } },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontWeight: 500,
+          minHeight: 44,
+          color: tokens.text.tertiary,
+          "&.Mui-selected": { color: tokens.text.heading, fontWeight: 600 },
+        },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: { borderColor: tokens.border.default },
+        head: { backgroundColor: primitives.neutral[50], color: tokens.text.secondary, fontWeight: 600, fontSize: 12.5 },
+      },
+    },
+    MuiChip: { styleOverrides: { root: { fontWeight: 500 } } },
+    MuiSwitch: {
+      styleOverrides: {
+        switchBase: { "&.Mui-checked + .MuiSwitch-track": { opacity: 1 } },
+        track: { backgroundColor: primitives.neutral[300], opacity: 1 },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: { root: { borderRadius: 8, alignItems: "center" } },
+    },
+    MuiMenu: { styleOverrides: { paper: menuPaper } },
+    MuiPopover: { styleOverrides: { paper: menuPaper } },
+    MuiDialog: { styleOverrides: { paper: { borderRadius: 12 } } },
+    MuiTooltip: {
+      styleOverrides: { tooltip: { backgroundColor: tokens.brand.primary, fontSize: 12 } },
+    },
+    MuiSkeleton: { styleOverrides: { root: { backgroundColor: primitives.neutral[100] } } },
   },
 });
 

@@ -1,9 +1,10 @@
-import type { IconType } from "react-icons";
+import type { ComponentType } from "react";
 
 export interface NavItem {
   id: string;
   label: string;
-  icon: IconType;
+  /** lucide-react or react-icons component */
+  icon: ComponentType<{ size?: number | string; className?: string }>;
   path: string;
 }
 
